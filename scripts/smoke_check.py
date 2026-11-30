@@ -17,10 +17,13 @@ from __future__ import annotations
 import sys
 import time
 
+import os
+
 import requests
 
-BACKEND = "http://127.0.0.1:8000/api/v1"
-FRONTEND = "http://127.0.0.1:8501"
+# Same defaults as launcher.py; CI starts the app on these (free) ports.
+BACKEND = f"http://127.0.0.1:{os.environ.get('ATP_BACKEND_PORT', '28750')}/api/v1"
+FRONTEND = f"http://127.0.0.1:{os.environ.get('ATP_FRONTEND_PORT', '28751')}"
 
 
 def _wait_for(url: str, label: str, timeout: float = 120.0) -> None:

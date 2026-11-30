@@ -509,6 +509,12 @@ The result is `dist\ATP_Analyzer\`; start it with
   this only affects *running from source* with a Microsoft Store Python
   (its nested install path exceeds Windows' 260-character path limit).
   Use the portable build instead.
+- **Port clashes with other programs**: the app listens only on
+  `127.0.0.1`, on ports **28750** (backend API) and **28751** (the page
+  you see) — not the common 8000/8501 other tools use. If either is busy
+  anyway, a free port is picked automatically and the browser opens at the
+  right address (the console window prints both). To force specific ports,
+  set `ATP_BACKEND_PORT` / `ATP_FRONTEND_PORT`.
 - **Antivirus still flags something**: report it as a false positive at
   https://www.microsoft.com/wdsi/filesubmission. The executables in the
   folder are python.org's signed `python.exe`/`pythonw.exe` and native
