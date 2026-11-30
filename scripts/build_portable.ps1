@@ -66,6 +66,13 @@ $sitePackages = Join-Path $pyDir "Lib\site-packages"
     --target $sitePackages -r requirements.txt
 if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 
+# pip --target also writes console-script launchers (streamlit.exe,
+# uvicorn.exe, ...) into site-packages\bin. The app never uses them, their
+# hard-coded interpreter path only exists on the build machine, and they are
+# unsigned executables — exactly what antivirus heuristics flag. Drop them.
+$scriptsDir = Join-Path $sitePackages "bin"
+if (Test-Path $scriptsDir) { Remove-Item -Recurse -Force $scriptsDir }
+
 # App-local copies of the MSVC C++ runtime, in case a dependency's native
 # module needs it and the target PC has no VC++ redistributable installed.
 foreach ($dll in "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "concrt140.dll") {
@@ -91,6 +98,19 @@ Set-Content -Path (Join-Path $OutDir "ATP_Analyzer.bat") -Encoding ascii -Value 
 #    (e.g. files meant for other Python versions) are harmless.
 Write-Host "==> Pre-compiling"
 & (Join-Path $pyDir "python.exe") -m compileall -q $sitePackages | Out-Null
+
+# 6. The only executables shipped must be python.org's signed ones; fail
+#    the build if a dependency ever brings another .exe along.
+$allowed = @("python.exe", "pythonw.exe") | ForEach-Object { (Resolve-Path (Join-Path $pyDir $_)).Path }
+$extra = Get-ChildItem $OutDir -Recurse -File -Filter *.exe | Where-Object { $allowed -notcontains $_.FullName }
+if ($extra) {
+    $extra | ForEach-Object { Write-Host "    unexpected: $($_.FullName)" }
+    throw "Unexpected .exe files in the package (only python.org's signed python.exe/pythonw.exe may ship)"
+}
+foreach ($exe in $allowed) {
+    if ((Get-AuthenticodeSignature $exe).Status -ne "Valid") { throw "$exe is not validly signed" }
+}
+Write-Host "    Executables shipped: python.exe, pythonw.exe (both validly signed)"
 
 Write-Host "==> Done: $OutDir\ATP_Analyzer.bat"
 exit 0
