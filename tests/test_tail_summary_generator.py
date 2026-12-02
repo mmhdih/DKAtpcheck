@@ -20,6 +20,7 @@ def _dkp_row(seller_id, seller, badge, is_atp, **overrides) -> dict:
         C.CATEGORY: "زیورآلات",
         C.BUCKET: CategoryBucket.JEWELRY,
         C.TAIL_BADGE: badge,
+        C.DKP_VOLUME: 1.0,
         "is_atp": is_atp,
     }
     row.update(overrides)
@@ -28,7 +29,7 @@ def _dkp_row(seller_id, seller, badge, is_atp, **overrides) -> dict:
 
 _DKP_COLUMNS = [
     C.SELLER_ID, C.SELLER, C.SELLER_KEY, C.DKP, C.DKP_NAME,
-    C.CATEGORY, C.BUCKET, C.TAIL_BADGE, "is_atp",
+    C.CATEGORY, C.BUCKET, C.TAIL_BADGE, C.DKP_VOLUME, "is_atp",
 ]
 
 
@@ -205,3 +206,42 @@ def test_dkp_zip_empty_result_returns_empty_zip():
     zip_bytes = build_tail_dkp_zip(_result([]))
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         assert zf.namelist() == []
+
+
+# --------------------------------------------------------------------------- #
+# Sales-priority ordering
+# --------------------------------------------------------------------------- #
+def _ranked_rows() -> list[dict]:
+    return [
+        _dkp_row("S1", "ACME", "LT", True, **{C.DKP: "A_LOW", C.DKP_VOLUME: 2.0}),
+        _dkp_row("S2", "Beta", "ST", False, **{C.DKP: "B_TOP", C.DKP_VOLUME: 90.0}),
+        _dkp_row("S1", "ACME", "ST", True, **{C.DKP: "A_TOP", C.DKP_VOLUME: 50.0}),
+        _dkp_row("S2", "Beta", "MT", True, **{C.DKP: "B_MID", C.DKP_VOLUME: 10.0}),
+        _dkp_row("S1", "ACME", "MT", False, **{C.DKP: "A_NAN", C.DKP_VOLUME: float("nan")}),
+    ]
+
+
+def test_dkp_list_is_sorted_by_sales_across_all_sellers():
+    listing = build_tail_dkp_list(_result(_ranked_rows()))
+    assert list(listing["DKP"]) == ["B_TOP", "A_TOP", "B_MID", "A_LOW", "A_NAN"]
+    # The sales number is only a sort key, never an output column.
+    assert "dkp_volume" not in listing.columns
+
+
+def test_dkp_list_breaks_sales_ties_by_seller_then_dkp():
+    rows = [
+        _dkp_row("S2", "Beta", "ST", True, **{C.DKP: "D2", C.DKP_VOLUME: 5.0}),
+        _dkp_row("S1", "ACME", "ST", True, **{C.DKP: "D9", C.DKP_VOLUME: 5.0}),
+        _dkp_row("S1", "ACME", "ST", True, **{C.DKP: "D3", C.DKP_VOLUME: 5.0}),
+    ]
+    listing = build_tail_dkp_list(_result(rows))
+    assert list(zip(listing["Seller"], listing["DKP"])) == [("ACME", "D3"), ("ACME", "D9"), ("Beta", "D2")]
+
+
+def test_dkp_zip_files_list_each_sellers_best_sellers_first():
+    archive = zipfile.ZipFile(io.BytesIO(build_tail_dkp_zip(_result(_ranked_rows()))))
+    sheets = {name: pd.read_excel(io.BytesIO(archive.read(name))) for name in archive.namelist()}
+    acme = next(df for name, df in sheets.items() if name.startswith("S1-"))
+    beta = next(df for name, df in sheets.items() if name.startswith("S2-"))
+    assert list(acme["DKP"]) == ["A_TOP", "A_LOW", "A_NAN"]
+    assert list(beta["DKP"]) == ["B_TOP", "B_MID"]

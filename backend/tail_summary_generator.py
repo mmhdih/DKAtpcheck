@@ -8,7 +8,7 @@ Builds the two outputs behind the "Category ST/MT/LT per Seller" tab:
      ATP (available) vs NOT ATP (unavailable).
   2. build_tail_dkp_list: a flat, single-sheet list of every badged DKP
      across every seller (no per-seller split), for a "give me the raw
-     item list" download.
+     item list" download, ordered by sales priority (best-sellers first).
 
 Both are computed at the DKP level — the Item-Tail badge is itself a
 DKP-level concept (all DKPCs under one DKP share the same badge), so
@@ -20,7 +20,12 @@ A third output, build_tail_dkp_zip, re-splits build_tail_dkp_list's flat
 listing per seller — one styled .xlsx per Seller ID, named
 "<SellerID>-<SellerName>.xlsx" (same convention as seller_export.py's
 NOT-ATP ZIP) — for teams that want the ST/MT/LT breakdown as a standalone
-per-seller hand-off file instead of one combined sheet.
+per-seller hand-off file instead of one combined sheet; each seller's
+file keeps the same best-sellers-first order.
+
+"Sales" is the (seller, DKP)'s total `dkp_volume` — net items or NMV,
+whichever metric the calculation ranked by. The number itself is only a
+sort key and is never written to the outputs.
 """
 from __future__ import annotations
 
@@ -111,8 +116,10 @@ def build_tail_dkp_list(result: ATPResult) -> pd.DataFrame:
     """
     Returns a flat DataFrame — one row per badged DKP across ALL sellers
     combined (no per-seller split): Seller ID, Seller, DKP, DKP Name,
-    Category, Bucket, Tail Badge, Status (Available/Unavailable). Sorted by
-    Seller then DKP.
+    Category, Bucket, Tail Badge, Status (Available/Unavailable).
+
+    Sorted purely by sales priority across all sellers: the (seller, DKP)
+    with the highest total sales first, ties broken by Seller then DKP.
     """
     df = result.dkp_results
     badged = df[df[C.TAIL_BADGE].isin(TailClassification.ALL)]
@@ -136,11 +143,21 @@ def build_tail_dkp_list(result: ATPResult) -> pd.DataFrame:
             STATUS_COLUMN: np.where(badged["is_atp"], STATUS_AVAILABLE, STATUS_UNAVAILABLE),
         }
     )
-    listing = listing.sort_values(
-        [SELLER_COLUMN, DKP_COLUMN],
-        key=lambda s: s.astype(str).str.casefold(),
-        kind="stable",
-    ).reset_index(drop=True)
+    listing = (
+        listing.assign(
+            _sales=badged[C.DKP_VOLUME].to_numpy(),
+            _seller_sort=listing[SELLER_COLUMN].astype(str).str.casefold(),
+            _dkp_sort=listing[DKP_COLUMN].astype(str).str.casefold(),
+        )
+        .sort_values(
+            ["_sales", "_seller_sort", "_dkp_sort"],
+            ascending=[False, True, True],
+            kind="stable",
+            na_position="last",
+        )
+        .drop(columns=["_sales", "_seller_sort", "_dkp_sort"])
+        .reset_index(drop=True)
+    )
 
     logger.info("Built tail DKP list with %d row(s).", len(listing))
     return listing
@@ -166,7 +183,7 @@ def build_tail_dkp_zip(result: ATPResult) -> bytes:
         Raw .zip bytes containing one "<SellerID>-<SellerName>.xlsx" per
         seller with at least one badged DKP, each sheet listing that
         seller's Seller ID, Seller, DKP, DKP Name, Category, Bucket, Tail
-        Badge and Status (Available/Unavailable) rows, sorted by DKP. Sellers with
+        Badge and Status (Available/Unavailable) rows, best-sellers first. Sellers with
         no badged DKPs at all (same exclusion rule as build_tail_dkp_list)
         get no file.
     """

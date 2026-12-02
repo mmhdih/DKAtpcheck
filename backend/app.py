@@ -66,7 +66,7 @@ from .models import (
 from .report_labels import STATUS_COLUMN, STATUS_UNAVAILABLE
 from .seller_export import build_seller_missing_zip
 from .summary_generator import build_summary, summary_to_excel_bytes
-from .tail_classifier import assign_volume, classify_tails, classify_tails_per_seller
+from .tail_classifier import assign_dkp_volume, assign_volume, classify_tails, classify_tails_per_seller
 from .tail_summary_generator import (
     build_tail_dkp_list,
     build_tail_dkp_zip,
@@ -285,6 +285,9 @@ async def calculate(
         # Every ranking below (marketplace-wide and per-seller ST/MT/LT) and
         # the per-seller export ordering read this one `volume` column.
         sold_df = assign_volume(sold_result.df, volume_metric)
+        # Each (seller, DKP)'s total sales, from the full file (before any
+        # badge filter): what the ST/MT/LT item lists are sorted by.
+        sold_df = assign_dkp_volume(sold_df)
 
         # Bucket must be assigned before tail classification: ST/MT/LT is
         # ranked separately within each bucket, so a DKP's badge never

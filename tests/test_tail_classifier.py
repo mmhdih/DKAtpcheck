@@ -257,3 +257,19 @@ def test_assign_volume_rejects_unknown_metric():
 
     with pytest.raises(ValueError):
         assign_volume(pd.DataFrame({C.NET_ITEM_FCAST: [1.0], C.NMV_FCAST: [1.0]}), "gmv")
+
+
+def test_assign_dkp_volume_sums_per_seller_and_dkp():
+    from backend.tail_classifier import assign_dkp_volume
+
+    sold = pd.DataFrame(
+        {
+            C.SELLER_KEY: ["s1", "s1", "s2", "s1"],
+            C.DKP: ["D1", "D1", "D1", "D2"],
+            C.VOLUME: [3.0, 4.0, 100.0, np.nan],
+        }
+    )
+    out = assign_dkp_volume(sold)
+    # Same DKP, different sellers: separate totals. All-blank: NaN, not 0.
+    assert out[C.DKP_VOLUME].tolist()[:3] == [7.0, 7.0, 100.0]
+    assert np.isnan(out[C.DKP_VOLUME].iloc[3])

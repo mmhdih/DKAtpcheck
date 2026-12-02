@@ -23,6 +23,7 @@ def _sold(rows: list[tuple[str, str, str, float | None]]) -> pd.DataFrame:
     df[C.CATEGORY] = ""
     df[C.BUCKET] = CategoryBucket.JEWELRY
     df[C.VOLUME] = 0.0
+    df[C.DKP_VOLUME] = 0.0
     df[C.TAIL_BADGE] = None
     return df
 
