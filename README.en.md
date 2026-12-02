@@ -276,6 +276,10 @@ outputs, both built on the **marketplace-wide** tail badge:
    (`Tail_DKP_List.xlsx`). Every badged DKP across **all** sellers
    combined, in one flat file — Seller ID, Seller, DKP, Category, Bucket,
    Tail Badge, Status (Available/Unavailable). Not split per seller.
+   **Sorted by sales priority**: the (seller, DKP) with the highest total
+   sales (by the selected metric, Net item or NMV) comes first, whichever
+   seller it belongs to; ties by Seller, then DKP. The sales number is
+   only a sort key and isn't written to the file.
 
 ## 📮 Per-Seller Item-Tail (its own standalone tab — per-seller badge)
 
@@ -289,15 +293,17 @@ instead of the marketplace-wide one, plus a third, opt-in output:
    (`Seller_Tail_Summary.xlsx`). Identical shape to the marketplace-wide
    overall table above, just counting each seller's own-ranked badges.
 2. **Item list** — `GET /api/v1/download/seller-tail-dkp-list/{result_id}`
-   (`Seller_Tail_DKP_List.xlsx`). Same columns as the marketplace-wide
-   item list, one flat file across all sellers, not split per seller.
+   (`Seller_Tail_DKP_List.xlsx`). Same columns and the same
+   best-sellers-first order as the marketplace-wide item list, one flat
+   file across all sellers, not split per seller.
 3. **Per-seller ZIP export** (opt-in) — set `generate_seller_tail_zip=true`
    on `/calculate` to also build a ZIP (downloaded via `GET
    /api/v1/download/seller-tail-zip/{result_id}`,
    `Seller_Tail_DKP_List_by_Seller.zip`) containing one
    `SellerID-SellerName.xlsx` per seller with at least one badged DKP —
    the exact same rows and columns as the item list above, just split one
-   file per seller instead of a single combined sheet. Sellers with no
+   file per seller instead of a single combined sheet, each file listing
+   that seller's best-sellers first. Sellers with no
    badged DKPs get no file. It's opt-in and only built when requested,
    same as the ATP Missing ZIP export above.
 

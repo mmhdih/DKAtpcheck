@@ -545,3 +545,17 @@ def test_missing_nmv_error_suggests_switching_to_net_item():
     detail = _calculate_with_sold(rows, volume_metric="nmv").json()["detail"]
     assert "switch the ranking metric to Net item" in detail
     assert "تنظیمات" in detail
+
+
+def _tail_list_dkps(result_id: str, endpoint: str) -> list[str]:
+    response = client.get(f"/api/v1/download/{endpoint}/{result_id}")
+    assert response.status_code == 200
+    return [str(d) for d in pd.read_excel(BytesIO(response.content))["DKP"]]
+
+
+def test_tail_lists_follow_the_selected_sales_metric():
+    # By net items D1 (90) outsells D2 (10); by NMV D2 (990) outsells D1 (10).
+    for metric, expected in (("net_item", ["D1", "D2"]), ("nmv", ["D2", "D1"])):
+        body = _calculate_with_sold(_metric_sold_rows(), volume_metric=metric).json()
+        for endpoint in ("tail-dkp-list", "seller-tail-dkp-list"):
+            assert _tail_list_dkps(body["result_id"], endpoint) == expected, (metric, endpoint)

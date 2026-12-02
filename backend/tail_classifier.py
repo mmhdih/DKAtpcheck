@@ -48,6 +48,18 @@ def assign_volume(sold_df: pd.DataFrame, volume_metric: str) -> pd.DataFrame:
     return sold_df.assign(**{C.VOLUME: sold_df[VolumeMetric.CANONICAL_COLUMN[volume_metric]]})
 
 
+def assign_dkp_volume(sold_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Return a copy of sold_df with `dkp_volume`: the summed `volume` of each
+    row's (seller, DKP) across the whole frame — the same total the Item-
+    Tail ranking uses — so reports can sort items by sales priority. NaN
+    when every row of that (seller, DKP) is blank. Call on the full,
+    unfiltered frame, after assign_volume().
+    """
+    totals = sold_df.groupby([C.SELLER_KEY, C.DKP])[C.VOLUME].transform(lambda s: s.sum(min_count=1))
+    return sold_df.assign(**{C.DKP_VOLUME: totals})
+
+
 def _classify_within_bucket(group: pd.DataFrame) -> pd.DataFrame:
     """
     Rank one group's (seller_key, dkp) totals and assign ST/MT/LT against

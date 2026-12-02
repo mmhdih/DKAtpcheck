@@ -85,6 +85,10 @@ class CanonicalColumns:
     # either net_item_fcast or nmv_fcast, per the chosen VolumeMetric.
     # Assigned at request time (see tail_classifier.assign_volume).
     VOLUME: Final[str] = "volume"
+    # Total `volume` of the row's (seller, DKP) across the whole Sold_Data:
+    # the "sales priority" the ST/MT/LT item lists are sorted by.
+    # Assigned at request time (see tail_classifier.assign_dkp_volume).
+    DKP_VOLUME: Final[str] = "dkp_volume"
     BUCKET: Final[str] = "bucket"            # "Bullion" | "Jewelry"; assigned at request time
     TAIL_BADGE: Final[str] = "tail_badge"    # "ST" | "MT" | "LT" | NaN; assigned at request time
 
