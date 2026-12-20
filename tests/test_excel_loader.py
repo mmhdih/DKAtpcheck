@@ -111,7 +111,7 @@ def test_load_live_data_drops_rows_missing_identifiers_and_warns():
     )
     result = load_live_data(_to_xlsx_bytes(df))
     assert len(result.df) == 2
-    assert any("dropped" in w.lower() for w in result.warnings)
+    assert any("کنار گذاشته شد" in w for w in result.warnings)
 
 
 def test_load_live_data_unresolvable_weight_warns_but_keeps_row():
@@ -127,7 +127,7 @@ def test_load_live_data_unresolvable_weight_warns_but_keeps_row():
     result = load_live_data(_to_xlsx_bytes(df))
     assert len(result.df) == 1
     assert result.df["weight"].isna().all()
-    assert any("unresolvable" in w.lower() for w in result.warnings)
+    assert any("قابل خواندن نبود" in w for w in result.warnings)
 
 
 def test_seller_id_with_float_upcast_is_normalized():

@@ -543,7 +543,7 @@ def test_categories_endpoint_reports_available_volume_metrics():
 def test_missing_nmv_error_suggests_switching_to_net_item():
     rows = [{k: v for k, v in row.items() if k != "sum_nmv_fcast"} for row in _metric_sold_rows()]
     detail = _calculate_with_sold(rows, volume_metric="nmv").json()["detail"]
-    assert "switch the ranking metric to Net item" in detail
+    assert "مبنای رتبه‌بندی را روی Net item بگذارید" in detail
     assert "تنظیمات" in detail
 
 

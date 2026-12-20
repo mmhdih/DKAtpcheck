@@ -441,6 +441,17 @@ same `put()`/`get()` interface — nothing else needs to change.
   auto-detect the delimiter (Iranian Excel exports mix `,` and `;`
   depending on regional settings) — see `ATP_CSV_ENCODING_PREFERENCE`.
 
+## 🇮🇷 Persian UI
+
+The app's screen is in Persian with a right-to-left layout. Every input
+section and every result tab opens with a short "what is this?" box, and a
+"📖 راهنما و اصطلاحات" (guide & glossary) expander sits at the top. Tab names
+on screen: «خلاصه‌ی فروشنده‌ها» (Summary), «وضعیت واریانت‌ها (DKPC)» (Seller
+ATP DKPC), «دم‌دراز — رتبه‌بندی کل مارکت» (Category ST/MT/LT PER Seller) and
+«دم‌دراز — رتبه‌بندی هر فروشنده» (Per-Seller Item-Tail). The downloaded Excel
+files keep their English column headers, and the API stays in English apart
+from the user-facing error and warning messages, which are in Persian.
+
 ## 💻 Packaging for Windows (portable folder)
 
 > 🚀 **Don't want to build it yourself?** Grab the latest portable,
