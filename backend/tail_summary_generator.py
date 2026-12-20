@@ -63,6 +63,9 @@ def _count_columns(badge: str) -> tuple[str, str]:
 
 
 _COUNT_COLUMNS = tuple(col for badge in TailClassification.ALL for col in _count_columns(badge))
+# More available items is good (greener); more unavailable items is bad (redder).
+_AVAILABLE_COUNT_COLUMNS = tuple(_count_columns(badge)[0] for badge in TailClassification.ALL)
+_UNAVAILABLE_COUNT_COLUMNS = tuple(_count_columns(badge)[1] for badge in TailClassification.ALL)
 
 
 def _count_by_seller(df: pd.DataFrame, badge: str, is_atp: bool) -> pd.Series:
@@ -108,7 +111,8 @@ def tail_summary_to_excel_bytes(tail_summary_df: pd.DataFrame) -> bytes:
     return dataframe_to_excel_bytes(
         tail_summary_df,
         sheet_name="Tail_Summary",
-        color_scale_columns=_COUNT_COLUMNS,
+        color_scale_columns=_AVAILABLE_COUNT_COLUMNS,
+        reversed_color_scale_columns=_UNAVAILABLE_COUNT_COLUMNS,
     )
 
 

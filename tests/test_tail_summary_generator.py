@@ -245,3 +245,23 @@ def test_dkp_zip_files_list_each_sellers_best_sellers_first():
     beta = next(df for name, df in sheets.items() if name.startswith("S2-"))
     assert list(acme["DKP"]) == ["A_TOP", "A_LOW", "A_NAN"]
     assert list(beta["DKP"]) == ["B_TOP", "B_MID"]
+
+
+def test_tail_summary_excel_colors_unavailable_counts_red_when_high():
+    import openpyxl
+
+    from backend.tail_summary_generator import tail_summary_to_excel_bytes
+
+    summary = build_tail_summary(
+        _result([_dkp_row("S1", "ACME", "ST", True), _dkp_row("S2", "Beta", "ST", False)])
+    )
+    sheet = openpyxl.load_workbook(io.BytesIO(tail_summary_to_excel_bytes(summary))).active
+    header = [cell.value for cell in sheet[1]]
+    high_colors = {}
+    for cf in sheet.conditional_formatting:
+        column = header[openpyxl.utils.cell.range_boundaries(str(cf.sqref))[0] - 1]
+        high_colors[column] = cf.rules[0].colorScale.color[-1].rgb[-6:]
+    green, red = "63BE7B", "F8696B"
+    for badge in ("ST", "MT", "LT"):
+        assert high_colors[f"{badge} Available"] == green
+        assert high_colors[f"{badge} Unavailable"] == red

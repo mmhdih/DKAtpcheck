@@ -237,11 +237,10 @@ PCT_COLUMNS = [
     COLUMN_LABELS_FA[k]
     for k in ("dkpc_atp_pct_bullion", "dkp_atp_pct_bullion", "dkpc_atp_pct_jewelry", "dkp_atp_pct_jewelry")
 ]
-TAIL_COUNT_COLUMNS = [
-    COLUMN_LABELS_FA[f"{badge}_{state}"]
-    for badge in ("st", "mt", "lt")
-    for state in ("available", "unavailable")
-]
+# More available items is good (green when high); more unavailable items is
+# bad, so those columns use the flipped scale (red when high).
+TAIL_AVAILABLE_COLUMNS = [COLUMN_LABELS_FA[f"{badge}_available"] for badge in ("st", "mt", "lt")]
+TAIL_UNAVAILABLE_COLUMNS = [COLUMN_LABELS_FA[f"{badge}_unavailable"] for badge in ("st", "mt", "lt")]
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -336,6 +335,16 @@ def _to_fa_table(records: list[dict]) -> pd.DataFrame:
 def _pct(value: float) -> str:
     """10.0 -> "10٪", 2.5 -> "2.5٪"."""
     return f"{value:g}٪"
+
+
+def _style_tail_counts(df: pd.DataFrame):
+    styled = df.style
+    if _MATPLOTLIB_AVAILABLE:
+        styled = styled.background_gradient(subset=TAIL_AVAILABLE_COLUMNS, cmap="RdYlGn")
+        styled = styled.background_gradient(subset=TAIL_UNAVAILABLE_COLUMNS, cmap="RdYlGn_r")
+    else:
+        _no_matplotlib_note()
+    return styled
 
 
 def _no_matplotlib_note() -> None:
@@ -773,14 +782,7 @@ if result:
             st.info(no_badge_message)
         else:
             st.caption("📋 جدول کلی — تعداد کالاها (DKP) برای هر فروشنده، به تفکیک بج و وضعیت.")
-            styled_tail_summary = tail_summary_df.style
-            if _MATPLOTLIB_AVAILABLE:
-                styled_tail_summary = styled_tail_summary.background_gradient(
-                    subset=TAIL_COUNT_COLUMNS, cmap="RdYlGn"
-                )
-            else:
-                _no_matplotlib_note()
-            st.dataframe(styled_tail_summary, use_container_width=True, hide_index=True)
+            st.dataframe(_style_tail_counts(tail_summary_df), use_container_width=True, hide_index=True)
             _download("⬇ دانلود جدول کلی (Tail_Summary.xlsx)", "tail-summary", result_id, "Tail_Summary.xlsx")
 
             st.divider()
@@ -806,14 +808,9 @@ if result:
             st.info(no_badge_message)
         else:
             st.caption("📋 جدول کلی — تعداد کالاها (DKP) برای هر فروشنده، با رتبه‌بندی خود فروشنده.")
-            styled_seller_tail_summary = seller_tail_summary_df.style
-            if _MATPLOTLIB_AVAILABLE:
-                styled_seller_tail_summary = styled_seller_tail_summary.background_gradient(
-                    subset=TAIL_COUNT_COLUMNS, cmap="RdYlGn"
-                )
-            else:
-                _no_matplotlib_note()
-            st.dataframe(styled_seller_tail_summary, use_container_width=True, hide_index=True)
+            st.dataframe(
+                _style_tail_counts(seller_tail_summary_df), use_container_width=True, hide_index=True
+            )
             _download(
                 "⬇ دانلود جدول کلی (Seller_Tail_Summary.xlsx)",
                 "seller-tail-summary", result_id, "Seller_Tail_Summary.xlsx",
