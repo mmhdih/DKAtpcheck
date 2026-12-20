@@ -234,6 +234,7 @@ def dataframe_to_excel_bytes(
     percent_columns: tuple[str, ...] = (),
     color_scale_columns: tuple[str, ...] = (),
     categorical_color_columns: dict[str, dict[str, str]] | None = None,
+    reversed_color_scale_columns: tuple[str, ...] = (),
 ) -> bytes:
     """
     Serialize a DataFrame to a styled .xlsx file in memory.
@@ -246,6 +247,10 @@ def dataframe_to_excel_bytes(
         color_scale_columns: column names that get a red->yellow->green
             conditional-formatting color scale (relative to that column's
             own min/mid/max), mirroring the on-screen background_gradient.
+            Higher is greener: for columns where more is better.
+        reversed_color_scale_columns: same scale flipped (green->yellow->
+            red), for columns where MORE is WORSE, e.g. counts of
+            unavailable items.
         categorical_color_columns: {column_name: {value_as_str: "RRGGBB"}}
             — cells in that column get a solid fill looked up by their
             exact value (e.g. Tail Badge ST/MT/LT, an Available/
@@ -278,16 +283,19 @@ def dataframe_to_excel_bytes(
                 worksheet[f"{col_letter}{row}"].number_format = "0.00\\%"
 
         if len(df) > 0:
-            for column_name in color_scale_columns:
+            scales = [(c, _COLOR_SCALE_RED, _COLOR_SCALE_GREEN) for c in color_scale_columns] + [
+                (c, _COLOR_SCALE_GREEN, _COLOR_SCALE_RED) for c in reversed_color_scale_columns
+            ]
+            for column_name, low_color, high_color in scales:
                 if column_name not in df.columns:
                     continue
                 col_idx = df.columns.get_loc(column_name) + 1
                 col_letter = get_column_letter(col_idx)
                 cell_range = f"{col_letter}2:{col_letter}{len(df) + 1}"
                 rule = ColorScaleRule(
-                    start_type="min", start_color=_COLOR_SCALE_RED,
+                    start_type="min", start_color=low_color,
                     mid_type="percentile", mid_value=50, mid_color=_COLOR_SCALE_YELLOW,
-                    end_type="max", end_color=_COLOR_SCALE_GREEN,
+                    end_type="max", end_color=high_color,
                 )
                 worksheet.conditional_formatting.add(cell_range, rule)
 

@@ -75,8 +75,8 @@ def _read_csv_any_encoding(raw: bytes, *, source_name: str) -> pd.DataFrame:
             logger.warning("Encoding '%s' failed to read %s as CSV: %s", encoding, source_name, exc)
 
     raise ExcelValidationError(
-        f"Could not read '{source_name}' as CSV with any configured encoding "
-        f"({settings.csv_encoding_preference}). Last error: {last_error}"
+        f"فایل {source_name} به‌صورت CSV خوانده نشد (با هیچ‌کدام از انکودینگ‌های "
+        f"{settings.csv_encoding_preference}). آخرین خطا: {last_error}"
     )
 
 
@@ -103,8 +103,8 @@ def _read_tabular_any_engine(
             logger.warning("Engine '%s' failed to read %s: %s", engine, source_name, exc)
 
     raise ExcelValidationError(
-        f"Could not read '{source_name}' with any configured engine ({settings.excel_engine_preference}). "
-        f"Last error: {last_error}"
+        f"فایل {source_name} خوانده نشد؛ احتمالاً فایل اکسل سالم نیست یا فرمتش xlsx نیست. "
+        f"آخرین خطا: {last_error}"
     )
 
 
@@ -112,8 +112,9 @@ def _require_columns(df: pd.DataFrame, required: tuple[str, ...], *, source_name
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise ExcelValidationError(
-            f"'{source_name}' is missing required column(s): {missing}. "
-            f"Found columns: {list(df.columns)}"
+            f"فایل {source_name} این ستون(های) لازم را ندارد: {missing}. اگر ستون در فایل با اسم "
+            f"دیگری آمده، اسمش را در تنظیمات (بالای صفحه) وارد کنید. ستون‌های موجود در فایل: "
+            f"{list(df.columns)}"
         )
 
 
@@ -127,7 +128,8 @@ def _drop_missing_identifiers(
     dropped = before - len(cleaned)
     if dropped:
         warnings.append(
-            f"{source_name}: dropped {dropped} row(s) missing Seller_ID/DKP/DKPC."
+            f"{source_name}: {dropped} ردیف کنار گذاشته شد، چون شناسه‌ی فروشنده، DKP یا DKPC "
+            f"آن خالی بود."
         )
     return cleaned
 
@@ -171,8 +173,8 @@ def load_live_data(file: BinaryIO | bytes, *, filename: str | None = None) -> Lo
     unresolved = int(df[CanonicalColumns.WEIGHT].isna().sum())
     if unresolved:
         warnings.append(
-            f"Live_Data: {unresolved} row(s) have an unresolvable '{weight_source_col}' weight "
-            f"(they still count for exact-DKPC and DKP-level matching)."
+            f"Live_Data: وزنِ {unresolved} ردیف از ستون «{weight_source_col}» قابل خواندن نبود. "
+            f"این ردیف‌ها همچنان در تطبیق دقیق DKPC و تطبیق سطح DKP حساب می‌شوند."
         )
 
     df = df.drop(columns=[weight_source_col])
@@ -195,15 +197,11 @@ def _missing_volume_column_message(volume_metric: str, names: dict[str, str], ra
         VolumeMetric.LABELS[m] for m in VolumeMetric.ALL
         if m != volume_metric and names[VolumeMetric.FIELD_KEY[m]] in raw_df.columns
     ]
-    switch_hint = f"switch the ranking metric to {others[0]}, " if others else ""
     switch_hint_fa = f"مبنای رتبه‌بندی را روی {others[0]} بگذارید، " if others else ""
     return (
-        f"Ranking by {label} needs a '{column}' column, but Sold_Data doesn't have one. "
-        f"Either {switch_hint}add that column to the file, or — if the file names it "
-        f"differently — set its real name in Settings. Found columns: {list(raw_df.columns)}\n\n"
         f"برای رتبه‌بندی بر اساس {label} ستون «{column}» لازم است ولی در فایل Sold_Data نیست. "
         f"یا {switch_hint_fa}یا این ستون را به فایل اضافه کنید، یا اگر در فایل با اسم دیگری "
-        f"آمده، اسم واقعی‌اش را در تنظیمات وارد کنید."
+        f"آمده، اسم واقعی‌اش را در تنظیمات وارد کنید. ستون‌های موجود در فایل: {list(raw_df.columns)}"
     )
 
 
@@ -267,8 +265,8 @@ def load_sold_data(
     else:
         df[CanonicalColumns.DKP_NAME] = ""
         warnings.append(
-            f"Sold_Data: no '{dkp_name_col}' column found — product names will be blank in the "
-            f"outputs. Rename the column in the file, or fix its name in Settings."
+            f"Sold_Data: ستون «{dkp_name_col}» پیدا نشد، پس ستون نام کالا در خروجی‌ها خالی "
+            f"می‌ماند. اسم ستون را در فایل اصلاح کنید یا اسم درستش را در تنظیمات وارد کنید."
         )
 
     df = _drop_missing_identifiers(
@@ -284,8 +282,8 @@ def load_sold_data(
     unresolved = int(df[CanonicalColumns.WEIGHT].isna().sum())
     if unresolved:
         warnings.append(
-            f"Sold_Data: {unresolved} row(s) have no extractable weight in '{names['sold_weight_source']}' "
-            f"(exact-DKPC matching only will apply to these)."
+            f"Sold_Data: از ستون «{names['sold_weight_source']}» وزنِ {unresolved} ردیف استخراج "
+            f"نشد. برای این ردیف‌ها فقط تطبیق دقیق DKPC انجام می‌شود."
         )
 
     df = df.drop(columns=[CanonicalColumns.SOURCE_TEXT])

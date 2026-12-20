@@ -1,11 +1,16 @@
 """
 streamlit_app.py
 ------------------
-Thin UI client for the ATP Analyzer FastAPI backend. Contains no business
-logic: it uploads the two Excel files, lets the user set the weight
-tolerance plus the Bullion/Jewelry category split and Item-Tail (ST/MT/LT)
-filters, calls the backend, and renders the Summary / ATP_DKPC results
-with download buttons (including the optional per-seller ZIP export).
+Thin UI client for the ATP Analyzer FastAPI backend, in Persian with a
+right-to-left layout. Contains no business logic: it uploads the two Excel
+files, lets the user set the weight tolerance plus the Bullion/Jewelry
+category split and Item-Tail (ST/MT/LT) filters, calls the backend, and
+renders the results with download buttons. Every section and result tab
+opens with a short explanation of what it is and how to read it.
+
+The downloaded Excel files keep their English column headers (they are
+built by the backend and may be read by other tools); only what is shown
+on screen is translated.
 
 Run with:
     streamlit run frontend/streamlit_app.py
@@ -31,23 +36,36 @@ except ImportError:
 BACKEND_URL = os.environ.get("ATP_BACKEND_URL", "http://localhost:8000").rstrip("/")
 API = f"{BACKEND_URL}/api/v1"
 
-st.set_page_config(page_title="ATP Analyzer By Haj Mehdi", page_icon="📦", layout="wide")
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+st.set_page_config(page_title="تحلیل‌گر ATP", page_icon="📦", layout="wide")
 
 CUSTOM_CSS = """
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap');
+
+    /* Persian, right-to-left layout. The data tables stay left-to-right:
+       their columns, numbers and IDs read more reliably that way. */
+    .stApp {direction: rtl;}
+    .stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp button,
+    .stApp h1, .stApp h2, .stApp h3, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
+        font-family: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
+    }
+    .block-container {padding-top: 2.2rem; max-width: 1150px; text-align: right;}
+    div[data-testid="stDataFrame"], .stApp code, .stApp pre {direction: ltr; text-align: left;}
+    div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea {direction: ltr; text-align: left;}
+
     #MainMenu, footer {visibility: hidden;}
-    .block-container {padding-top: 2.2rem; max-width: 1150px;}
 
     .atp-hero {
         padding: 1.4rem 1.6rem;
         border-radius: 14px;
         background: linear-gradient(135deg, #1F2937 0%, #374151 100%);
         color: #F9FAFB;
-        margin-bottom: 1.4rem;
+        margin-bottom: 1.2rem;
     }
-    .atp-hero h1 {font-size: 1.6rem; margin: 0 0 0.2rem 0; font-weight: 700;}
-    .atp-hero p {margin: 0; opacity: 0.85; font-size: 0.95rem;}
-
+    .atp-hero h1 {font-size: 1.6rem; margin: 0 0 0.35rem 0; font-weight: 700; color: #F9FAFB;}
+    .atp-hero p {margin: 0; opacity: 0.88; font-size: 0.95rem; line-height: 1.9;}
     .atp-hero-links {margin-top: 0.75rem; font-size: 0.88rem;}
     .atp-hero-links a {
         color: #F9FAFB !important;
@@ -58,13 +76,24 @@ CUSTOM_CSS = """
     .atp-hero-links a:hover {opacity: 1; border-bottom-color: #F9FAFB;}
     .atp-hero-links span {opacity: 0.45; margin: 0 0.5rem;}
 
-    .atp-card {
-        background: #FFFFFF;
-        border: 1px solid #E5E7EB;
-        border-radius: 12px;
-        padding: 1.1rem 1.3rem;
-        margin-bottom: 1rem;
+    /* "What is this?" explanation box at the top of each section / tab. */
+    .atp-help {
+        background: #F0F7FF;
+        border: 1px solid #D6E6FB;
+        border-right: 4px solid #3B82F6;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        margin: 0.2rem 0 0.9rem 0;
+        color: #1F2937;
+        font-size: 0.92rem;
+        line-height: 1.95;
+        direction: rtl;
+        text-align: right;
     }
+    .atp-help ul {margin: 0.3rem 0 0 0; padding-right: 1.2rem; padding-left: 0;}
+    .atp-help ul.atp-steps {list-style: none; padding-right: 0;}
+    .atp-help li {margin: 0.1rem 0;}
+    .atp-help b {color: #111827;}
 
     div[data-testid="stMetric"] {
         background: #F9FAFB;
@@ -73,10 +102,7 @@ CUSTOM_CSS = """
         padding: 0.7rem 0.9rem;
     }
 
-    .stButton>button, .stDownloadButton>button {
-        border-radius: 8px;
-        font-weight: 600;
-    }
+    .stButton>button, .stDownloadButton>button {border-radius: 8px; font-weight: 600;}
 
     .atp-footer {
         margin-top: 2.5rem;
@@ -110,6 +136,12 @@ CUSTOM_CSS = """
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
+
+def _help(html: str) -> None:
+    """The short "what is this and how do I use it" box under a heading."""
+    st.markdown(f'<div class="atp-help">{html}</div>', unsafe_allow_html=True)
+
+
 GITHUB_URL = "https://github.com/mmhdih"
 TELEGRAM_HANDLE = "@mmhdih"
 TELEGRAM_URL = "https://t.me/mmhdih"
@@ -117,17 +149,48 @@ TELEGRAM_URL = "https://t.me/mmhdih"
 st.markdown(
     f"""
     <div class="atp-hero">
-        <h1>📦 ATP Analyzer By Haj Mehdi</h1>
-        <p>Upload Live_Data and Sold_Data to find out which sold products are Available To Purchase.</p>
+        <h1>📦 تحلیل‌گر ATP</h1>
+        <p>این برنامه بررسی می‌کند کالاهایی که هر فروشنده فروخته، الان هم روی سایت
+        <b>قابل‌خرید (ATP)</b> هستند یا نه. فایل موجودی فعلی (Live_Data) و فایل فروش (Sold_Data)
+        را آپلود کنید، تنظیمات را انتخاب کنید و محاسبه را اجرا کنید.</p>
         <div class="atp-hero-links">
             <a href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub</a>
             <span>·</span>
-            <a href="{TELEGRAM_URL}" target="_blank" rel="noopener noreferrer">Telegram {TELEGRAM_HANDLE}</a>
+            <a href="{TELEGRAM_URL}" target="_blank" rel="noopener noreferrer">تلگرام {TELEGRAM_HANDLE}</a>
         </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
+
+with st.expander("📖 راهنما و اصطلاحات — اگه بار اولتونه، اینجا رو بخونید", expanded=False):
+    _help(
+        """
+        <b>مراحل کار:</b>
+        <ul class="atp-steps">
+          <li>۱. دو فایل Live_Data و Sold_Data را آپلود کنید.</li>
+          <li>۲. تلورانس وزن را انتخاب کنید.</li>
+          <li>۳. لیبل‌های شمش، مبنای رتبه‌بندی و فیلترها را تنظیم کنید.</li>
+          <li>۴. دکمه‌ی «اجرای محاسبه» را بزنید و نتیجه را در تب‌های پایین صفحه ببینید یا دانلود کنید.</li>
+        </ul>
+        """
+    )
+    _help(
+        """
+        <b>اصطلاحات:</b>
+        <ul>
+          <li><b>ATP</b> (Available To Purchase): کالایی که الان روی سایت فعال و قابل‌خرید است.</li>
+          <li><b>DKP</b>: شناسه‌ی کالا، مثلاً «دستبند طلا ۱۸ عیار».</li>
+          <li><b>DKPC</b>: شناسه‌ی واریانت یک کالا، مثلاً همان دستبند در وزن ۱.۲ گرم.</li>
+          <li><b>شمش / زیور</b>: هر دسته‌بندی‌ای که به‌عنوان شمش انتخاب کنید شمش حساب می‌شود و بقیه زیور.
+              همه‌ی محاسبات برای این دو گروه جدا انجام می‌شود.</li>
+          <li><b>ST / MT / LT</b> (دم‌دراز): رتبه‌بندی کالاها بر اساس میزان فروش.
+              ST کالاهایی هستند که ۳۰٪ اول فروش را می‌سازند (پرفروش‌ها)، MT تا ۷۰٪ (متوسط‌ها)
+              و LT بقیه (کم‌فروش‌ها).</li>
+          <li><b>موجود / ناموجود</b>: کالای فروخته‌شده الان در موجودی فعلی فروشنده هست یا نیست.</li>
+        </ul>
+        """
+    )
 
 TAIL_BADGE_OPTIONS = ["ST", "MT", "LT"]
 
@@ -135,6 +198,7 @@ TAIL_BADGE_OPTIONS = ["ST", "MT", "LT"]
 # Fallback used only if an older backend doesn't advertise the options.
 DEFAULT_VOLUME_METRICS = [{"key": "net_item", "label": "Net item"}, {"key": "nmv", "label": "NMV"}]
 VOLUME_METRIC_SOURCE_COLUMN = {"net_item": "sum_net_item_fcast", "nmv": "sum_nmv_fcast"}
+VOLUME_METRIC_FA = {"net_item": "تعداد فروش", "nmv": "ارزش فروش"}
 
 # Fallback only if an older backend has no /bullion-defaults endpoint; the
 # real list is user-editable in Settings (backend/bullion_defaults.py).
@@ -144,6 +208,39 @@ FALLBACK_BULLION_CATEGORIES = [
     "سکه و شمش نقره",
     "سکه پارسیان (گرمی)",
 ]
+
+# On-screen (not Excel) wording for the backend's English table headers and values.
+COLUMN_LABELS_FA = {
+    "seller_id": "شناسه فروشنده",
+    "seller": "فروشنده",
+    "dkp": "DKP",
+    "dkp_name": "نام کالا",
+    "dkpc": "DKPC",
+    "category": "دسته‌بندی",
+    "bucket": "گروه",
+    "tail_badge": "دم‌دراز",
+    "status": "وضعیت",
+    "dkpc_atp_pct_bullion": "درصد ATP شمش (DKPC)",
+    "dkp_atp_pct_bullion": "درصد ATP شمش (DKP)",
+    "dkpc_atp_pct_jewelry": "درصد ATP زیور (DKPC)",
+    "dkp_atp_pct_jewelry": "درصد ATP زیور (DKP)",
+    "st_available": "ST موجود",
+    "st_unavailable": "ST ناموجود",
+    "mt_available": "MT موجود",
+    "mt_unavailable": "MT ناموجود",
+    "lt_available": "LT موجود",
+    "lt_unavailable": "LT ناموجود",
+}
+STATUS_FA = {"Available": "موجود", "Unavailable": "ناموجود"}
+BUCKET_FA = {"Bullion": "شمش", "Jewelry": "زیور"}
+PCT_COLUMNS = [
+    COLUMN_LABELS_FA[k]
+    for k in ("dkpc_atp_pct_bullion", "dkp_atp_pct_bullion", "dkpc_atp_pct_jewelry", "dkp_atp_pct_jewelry")
+]
+# More available items is good (green when high); more unavailable items is
+# bad, so those columns use the flipped scale (red when high).
+TAIL_AVAILABLE_COLUMNS = [COLUMN_LABELS_FA[f"{badge}_available"] for badge in ("st", "mt", "lt")]
+TAIL_UNAVAILABLE_COLUMNS = [COLUMN_LABELS_FA[f"{badge}_unavailable"] for badge in ("st", "mt", "lt")]
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -217,23 +314,64 @@ def _fetch_sold_data_info(sold_bytes: bytes, filename: str) -> dict:
     return resp.json()
 
 
+def _download(label: str, endpoint: str, result_id: str, file_name: str, mime: str = XLSX_MIME) -> None:
+    resp = requests.get(f"{API}/download/{endpoint}/{result_id}", timeout=60)
+    if resp.status_code != 200:
+        st.warning(f"دانلود {file_name} ممکن نشد. محاسبه را دوباره اجرا کنید.")
+        return
+    st.download_button(label, data=resp.content, file_name=file_name, mime=mime, use_container_width=True)
+
+
+def _to_fa_table(records: list[dict]) -> pd.DataFrame:
+    """A results table with Persian headers and Persian status / bucket values, for display only."""
+    df = pd.DataFrame(records)
+    if "status" in df.columns:
+        df["status"] = df["status"].map(lambda v: STATUS_FA.get(v, v))
+    if "bucket" in df.columns:
+        df["bucket"] = df["bucket"].map(lambda v: BUCKET_FA.get(v, v))
+    return df.rename(columns=COLUMN_LABELS_FA)
+
+
+def _pct(value: float) -> str:
+    """10.0 -> "10٪", 2.5 -> "2.5٪"."""
+    return f"{value:g}٪"
+
+
+def _style_tail_counts(df: pd.DataFrame):
+    styled = df.style
+    if _MATPLOTLIB_AVAILABLE:
+        styled = styled.background_gradient(subset=TAIL_AVAILABLE_COLUMNS, cmap="RdYlGn")
+        styled = styled.background_gradient(subset=TAIL_UNAVAILABLE_COLUMNS, cmap="RdYlGn_r")
+    else:
+        _no_matplotlib_note()
+    return styled
+
+
+def _no_matplotlib_note() -> None:
+    st.caption("برای رنگی شدن خانه‌های این جدول، کتابخانه‌ی matplotlib لازم است.")
+
+
 try:
     backend_cfg = _fetch_backend_config()
 except requests.RequestException:
     st.error(
-        f"Can't reach the ATP Analyzer backend at `{BACKEND_URL}`. "
-        "Make sure it's running (`uvicorn backend.app:app`)."
+        f"اتصال به بخش محاسبات برنامه (`{BACKEND_URL}`) برقرار نشد. "
+        "برنامه را ببندید و دوباره اجرا کنید."
     )
     st.stop()
 
 # --------------------------------------------------------------------------- #
-# Settings — editable raw column names, persisted locally on this machine
+# Settings — editable raw column names and default Bullion labels, saved
+# locally on this machine
 # --------------------------------------------------------------------------- #
-with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل‌های پیش‌فرض شمش (Settings)", expanded=False):
-    st.caption(
-        "اگه فروشنده اسم یکی از ستون‌های Live_Data یا Sold_Data رو تغییر داد (مثلاً ستون وزن)، "
-        "می‌تونی همینجا اصلاحش کنی. مقادیر روی همین سیستم ذخیره می‌شن و دیگه لازم نیست هر بار "
-        "دوباره وارد کنی."
+with st.expander("⚙️ تنظیمات — نام ستون‌های فایل‌ها و لیبل‌های پیش‌فرض شمش", expanded=False):
+    _help(
+        """
+        <b>این بخش چیه؟</b> برنامه ستون‌های فایل‌های اکسل را با اسمشان پیدا می‌کند.
+        اگر اسم یکی از ستون‌ها در خروجی‌ای که دارید فرق دارد (مثلاً ستون وزن اسم دیگری دارد)،
+        اسم درست را اینجا وارد کنید و «ذخیره» را بزنید.
+        تنظیمات روی همین کامپیوتر ذخیره می‌شود و دفعه‌های بعد لازم نیست دوباره واردش کنید.
+        """
     )
     try:
         field_names_cfg = _fetch_field_names()
@@ -249,23 +387,23 @@ with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل�
             fcol_live, fcol_sold = st.columns(2)
             new_values: dict[str, str] = {}
             with fcol_live:
-                st.markdown("**Live_Data**")
+                st.markdown("**فایل Live_Data (موجودی فعلی)**")
                 for f in live_fields:
                     new_values[f["key"]] = st.text_input(
-                        f["label"], value=f["value"], key=f"field_name_{f['key']}"
+                        f["label"], value=f["value"], key=f"field_name_{f['key']}",
+                        help=f"پیش‌فرض: {f['default']}",
                     )
             with fcol_sold:
-                st.markdown("**Sold_Data**")
+                st.markdown("**فایل Sold_Data (فروش)**")
                 for f in sold_fields:
                     new_values[f["key"]] = st.text_input(
-                        f["label"], value=f["value"], key=f"field_name_{f['key']}"
+                        f["label"], value=f["value"], key=f"field_name_{f['key']}",
+                        help=f"پیش‌فرض: {f['default']}",
                     )
 
             bcol1, bcol2 = st.columns(2)
             save_clicked = bcol1.form_submit_button("💾 ذخیره", use_container_width=True)
-            reset_clicked = bcol2.form_submit_button(
-                "↩️ بازگردانی به پیش‌فرض", use_container_width=True
-            )
+            reset_clicked = bcol2.form_submit_button("↩️ بازگردانی به پیش‌فرض", use_container_width=True)
 
         if save_clicked:
             try:
@@ -274,22 +412,25 @@ with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل�
                 st.success("تنظیمات ذخیره شد.")
                 st.rerun()
             except requests.RequestException as exc:
-                st.error(f"ذخیره تنظیمات با خطا مواجه شد: {exc}")
+                st.error(f"ذخیره‌ی تنظیمات با خطا مواجه شد: {exc}")
 
         if reset_clicked:
             try:
                 _reset_field_names()
                 _fetch_field_names.clear()
-                st.success("نام ستون‌ها به پیش‌فرض بازگشت.")
+                st.success("نام ستون‌ها به پیش‌فرض برگشت.")
                 st.rerun()
             except requests.RequestException as exc:
                 st.error(f"بازگردانی با خطا مواجه شد: {exc}")
 
     st.divider()
-    st.markdown("**لیبل‌های پیش‌فرض شمش (Default Bullion labels)**")
-    st.caption(
-        "این دسته‌بندی‌ها (مقدار ستون category_name_fa) بعد از آپلود Sold_Data به‌صورت خودکار "
-        "به‌عنوان شمش انتخاب می‌شن. هر لیبل در یک خط. اگه لیبلی تو فایل نباشه، نادیده گرفته میشه."
+    st.markdown("**لیبل‌های پیش‌فرض شمش**")
+    _help(
+        """
+        <b>این بخش چیه؟</b> بعد از آپلود فایل Sold_Data، این دسته‌بندی‌ها (مقدار ستون دسته‌بندی)
+        خودکار به‌عنوان <b>شمش</b> انتخاب می‌شوند و بقیه‌ی دسته‌بندی‌ها <b>زیور</b> حساب می‌شوند.
+        هر لیبل را در یک خط بنویسید. لیبلی که در فایل نباشد نادیده گرفته می‌شود.
+        """
     )
     try:
         bullion_defaults_cfg = _fetch_bullion_defaults()
@@ -304,7 +445,7 @@ with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل�
                 value="\n".join(bullion_defaults_cfg["categories"]),
                 height=150,
             )
-            st.caption("پیش‌فرض داخلی برنامه: " + "، ".join(bullion_defaults_cfg["builtin_default"]))
+            st.caption("پیش‌فرض خود برنامه: " + "، ".join(bullion_defaults_cfg["builtin_default"]))
             bcol1, bcol2 = st.columns(2)
             save_bullion_clicked = bcol1.form_submit_button("💾 ذخیره", use_container_width=True)
             reset_bullion_clicked = bcol2.form_submit_button(
@@ -317,12 +458,12 @@ with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل�
                 st.success("لیبل‌های پیش‌فرض شمش ذخیره شد.")
                 st.rerun()
             except requests.RequestException as exc:
-                st.error(f"ذخیره لیبل‌های شمش با خطا مواجه شد: {exc}")
+                st.error(f"ذخیره‌ی لیبل‌های شمش با خطا مواجه شد: {exc}")
 
         if reset_bullion_clicked:
             try:
                 _reset_bullion_defaults()
-                st.success("لیبل‌های شمش به پیش‌فرض بازگشت.")
+                st.success("لیبل‌های شمش به پیش‌فرض برگشت.")
                 st.rerun()
             except requests.RequestException as exc:
                 st.error(f"بازگردانی لیبل‌های شمش با خطا مواجه شد: {exc}")
@@ -330,126 +471,165 @@ with st.expander("⚙️ تنظیمات — نام ستون‌ها و لیبل�
 # --------------------------------------------------------------------------- #
 # Inputs
 # --------------------------------------------------------------------------- #
-col_left, col_right = st.columns(2, gap="large")
+col_upload, col_tolerance = st.columns(2, gap="large")
 
-with col_left:
-    st.markdown('<div class="atp-card">', unsafe_allow_html=True)
-    st.subheader("1. Upload files")
-    live_file = st.file_uploader("Live_Data.xlsx or .csv", type=["xlsx", "csv"], key="live_file")
-    sold_file = st.file_uploader("Sold_Data.xlsx or .csv", type=["xlsx", "csv"], key="sold_file")
-
-    tcol1, tcol2 = st.columns(2)
-    try:
-        tcol1.download_button(
-            "⬇ Live_Data template", data=_fetch_template("live-data"),
-            file_name="Live_Data_Template.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
+with col_upload:
+    with st.container(border=True):
+        st.subheader("۱. آپلود فایل‌ها")
+        _help(
+            """
+            <ul>
+              <li><b>Live_Data</b>: موجودی فعلی سایت؛ کالاها و واریانت‌هایی که هر فروشنده الان فعال دارد.</li>
+              <li><b>Sold_Data</b>: کالاهایی که فروخته شده‌اند، با دسته‌بندی و پیش‌بینی فروش هر کدام.</li>
+            </ul>
+            هر دو فایل می‌توانند اکسل (xlsx) یا CSV باشند. اگر مطمئن نیستید فایل چه ستون‌هایی لازم دارد،
+            تمپلیت نمونه را دانلود کنید.
+            """
         )
-        tcol2.download_button(
-            "⬇ Sold_Data template", data=_fetch_template("sold-data"),
-            file_name="Sold_Data_Template.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
+        live_file = st.file_uploader("فایل Live_Data (موجودی فعلی)", type=["xlsx", "csv"], key="live_file")
+        sold_file = st.file_uploader("فایل Sold_Data (فروش)", type=["xlsx", "csv"], key="sold_file")
+
+        tcol1, tcol2 = st.columns(2)
+        try:
+            tcol1.download_button(
+                "⬇ تمپلیت Live_Data", data=_fetch_template("live-data"),
+                file_name="Live_Data_Template.xlsx", mime=XLSX_MIME, use_container_width=True,
+            )
+            tcol2.download_button(
+                "⬇ تمپلیت Sold_Data", data=_fetch_template("sold-data"),
+                file_name="Sold_Data_Template.xlsx", mime=XLSX_MIME, use_container_width=True,
+            )
+        except requests.RequestException:
+            st.caption("تمپلیت‌ها در دسترس نیستند.")
+
+with col_tolerance:
+    with st.container(border=True):
+        st.subheader("۲. تلورانس وزن")
+        _help(
+            """
+            <b>این بخش چیه؟</b> اگر دقیقاً همان واریانت (DKPC) فروخته‌شده الان فعال نباشد،
+            برنامه دنبال واریانت دیگری از <b>همان کالا و همان فروشنده</b> می‌گردد که وزنش نزدیک باشد.
+            تلورانس یعنی وزن واریانت جایگزین چقدر می‌تواند با وزن واریانت فروخته‌شده فرق داشته باشد.
+            مثلاً با ۱۰٪، برای کالای ۱ گرمی هر واریانت بین ۰.۹ تا ۱.۱ گرم قبول است.
+            ۰٪ یعنی فقط همان وزن دقیق.
+            """
         )
-    except requests.RequestException:
-        st.caption("Templates unavailable — backend unreachable.")
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with col_right:
-    st.markdown('<div class="atp-card">', unsafe_allow_html=True)
-    st.subheader("2. Weight tolerance")
-    presets = backend_cfg["tolerance_presets"]
-    preset_labels = [f"{int(p) if p == int(p) else p}%" for p in presets] + ["Custom"]
-    choice = st.radio("Quick select", preset_labels, horizontal=True, index=len(presets) // 2, label_visibility="collapsed")
-
-    if choice == "Custom":
-        tolerance_pct = st.number_input(
-            "Custom tolerance %", min_value=0.0, max_value=100.0,
-            value=backend_cfg["default_tolerance_pct"], step=0.5,
+        presets = backend_cfg["tolerance_presets"]
+        preset_labels = [_pct(p) for p in presets] + ["دلخواه"]
+        default_tolerance = backend_cfg["default_tolerance_pct"]
+        default_index = presets.index(default_tolerance) if default_tolerance in presets else len(presets) // 2
+        choice = st.radio(
+            "انتخاب سریع", preset_labels, horizontal=True, index=default_index, label_visibility="collapsed"
         )
-    else:
-        tolerance_pct = presets[preset_labels.index(choice)]
-        st.caption(f"Using {tolerance_pct}% tolerance. A sold DKPC matches if a live item of the same seller AND same DKP falls within ±{tolerance_pct}% of its weight.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
-st.markdown('<div class="atp-card">', unsafe_allow_html=True)
-st.subheader("3. Categories & Item-Tail filters")
+        if choice == "دلخواه":
+            tolerance_pct = st.number_input(
+                "تلورانس دلخواه (٪)", min_value=0.0, max_value=100.0, value=default_tolerance, step=0.5,
+            )
+        else:
+            tolerance_pct = presets[preset_labels.index(choice)]
+        st.caption(f"تلورانس فعلی: {_pct(tolerance_pct)}")
 
-bullion_categories: list[str] = []
-sold_available_metrics: list[str] | None = None  # None = unknown (no file / older backend)
-if sold_file is not None:
-    try:
-        sold_info = _fetch_sold_data_info(sold_file.getvalue(), sold_file.name)
-        categories = sold_info["categories"]
-        sold_available_metrics = sold_info.get("available_volume_metrics")
-        default_bullion = [c for c in _default_bullion_categories() if c in categories]
-        bullion_categories = st.multiselect(
-            "لیبل‌های شمش (Bullion labels) — everything else is treated as Jewelry",
-            options=categories, default=default_bullion,
-        )
-        if st.button(
-            "📌 ذخیره‌ی همین انتخاب به‌عنوان پیش‌فرض شمش",
-            help="دفعه‌های بعد همین لیبل‌ها خودکار انتخاب می‌شن. از تنظیمات هم قابل ویرایشه.",
-        ):
-            try:
-                _save_bullion_defaults(bullion_categories)
-                st.success("انتخاب فعلی به‌عنوان پیش‌فرض شمش ذخیره شد.")
-            except requests.RequestException as exc:
-                st.error(f"ذخیره با خطا مواجه شد: {exc}")
-    except requests.RequestException as exc:
-        st.warning(f"Couldn't preview Sold_Data categories yet: {exc}")
-else:
-    st.caption("Upload Sold_Data above to choose which categories count as Bullion.")
-
-volume_metric_options = backend_cfg.get("volume_metrics", DEFAULT_VOLUME_METRICS)
-volume_metric_keys = [m["key"] for m in volume_metric_options]
-volume_metric_labels = {m["key"]: m["label"] for m in volume_metric_options}
-default_volume_metric = backend_cfg.get("default_volume_metric", volume_metric_keys[0])
-volume_metric = st.radio(
-    "مبنای رتبه‌بندی ST/MT/LT (Ranking metric)",
-    options=volume_metric_keys,
-    index=volume_metric_keys.index(default_volume_metric) if default_volume_metric in volume_metric_keys else 0,
-    format_func=lambda key: f"{volume_metric_labels.get(key, key)} ({VOLUME_METRIC_SOURCE_COLUMN.get(key, key)})",
-    horizontal=True,
-    help=(
-        "Which Sold_Data column every ST/MT/LT ranking (marketplace-wide and per-seller) is "
-        "computed from — forecasted item count (Net item) or forecasted value (NMV). It also "
-        "sets the order of rows in the per-seller ZIP exports. The chosen column must exist "
-        "in the Sold_Data file."
-    ),
-)
-volume_column = VOLUME_METRIC_SOURCE_COLUMN.get(volume_metric, volume_metric)
-if sold_available_metrics is not None and volume_metric not in sold_available_metrics:
-    other_metrics = [volume_metric_labels.get(m, m) for m in sold_available_metrics]
-    switch_hint = f"مبنا را روی **{other_metrics[0]}** بگذارید، " if other_metrics else ""
-    st.warning(
-        f"فایل Sold_Data ستون مربوط به **{volume_metric_labels.get(volume_metric, volume_metric)}** "
-        f"را ندارد، پس محاسبه با این مبنا خطا می‌دهد. یا {switch_hint}یا این ستون را به فایل "
-        "اضافه کنید، یا اگر در فایل با اسم دیگری آمده، اسمش را در تنظیمات (بالای صفحه) وارد کنید."
+with st.container(border=True):
+    st.subheader("۳. دسته‌بندی‌ها و فیلترهای دم‌دراز")
+    _help(
+        """
+        <ul>
+          <li><b>لیبل‌های شمش</b>: دسته‌بندی‌هایی که شمش حساب می‌شوند؛ بقیه زیور هستند.
+              همه‌ی درصدها و رتبه‌بندی‌ها برای شمش و زیور جدا حساب می‌شوند.</li>
+          <li><b>مبنای رتبه‌بندی</b>: بج‌های ST/MT/LT بر اساس <b>تعداد</b> فروش (Net item)
+              حساب شوند یا <b>ارزش</b> فروش (NMV). ترتیب کالاها در فایل‌های خروجی هم از همین معیار پیروی می‌کند.</li>
+          <li><b>بج‌های دم‌دراز</b>: اگر فقط بعضی بج‌ها را نگه دارید، کالاهای بقیه‌ی بج‌ها
+              از <b>همه‌ی</b> محاسبات کنار گذاشته می‌شوند، حتی از درصدهای تب خلاصه.</li>
+          <li><b>فایل‌های ZIP</b>: اگر تیکشان را بزنید، برای هر فروشنده یک فایل اکسل جدا ساخته می‌شود؛
+              مناسب برای فرستادن به خود فروشنده.</li>
+        </ul>
+        """
     )
 
-tail_badges = st.multiselect(
-    f"Item-Tail badges to include (ST/MT/LT, ranked by {volume_column} marketplace-wide, separately for Bullion and Jewelry)",
-    options=TAIL_BADGE_OPTIONS, default=TAIL_BADGE_OPTIONS,
-)
-generate_seller_zip = st.checkbox("Also generate the per-seller missing-items ZIP export (for emailing to sellers)")
-generate_seller_tail_zip = st.checkbox(
-    "Also generate the per-seller ZIP export of the Per-Seller Item-Tail tab (one xlsx per seller)"
-)
-st.markdown("</div>", unsafe_allow_html=True)
+    bullion_categories: list[str] = []
+    sold_available_metrics: list[str] | None = None  # None = unknown (no file / older backend)
+    if sold_file is not None:
+        try:
+            sold_info = _fetch_sold_data_info(sold_file.getvalue(), sold_file.name)
+            categories = sold_info["categories"]
+            sold_available_metrics = sold_info.get("available_volume_metrics")
+            default_bullion = [c for c in _default_bullion_categories() if c in categories]
+            bullion_categories = st.multiselect(
+                "لیبل‌های شمش — بقیه‌ی دسته‌بندی‌ها زیور حساب می‌شوند",
+                options=categories, default=default_bullion, placeholder="یک یا چند دسته‌بندی انتخاب کنید",
+            )
+            if st.button(
+                "📌 ذخیره‌ی همین انتخاب به‌عنوان پیش‌فرض شمش",
+                help="دفعه‌های بعد همین لیبل‌ها خودکار انتخاب می‌شوند. از تنظیمات هم قابل ویرایش است.",
+            ):
+                try:
+                    _save_bullion_defaults(bullion_categories)
+                    st.success("انتخاب فعلی به‌عنوان پیش‌فرض شمش ذخیره شد.")
+                except requests.RequestException as exc:
+                    st.error(f"ذخیره با خطا مواجه شد: {exc}")
+        except requests.RequestException as exc:
+            st.warning(f"دسته‌بندی‌های فایل Sold_Data خوانده نشد: {exc}")
+    else:
+        st.caption("بعد از آپلود فایل Sold_Data، اینجا می‌توانید انتخاب کنید کدام دسته‌بندی‌ها شمش هستند.")
 
-run_clicked = st.button("▶ Run calculation", type="primary", use_container_width=True)
+    volume_metric_options = backend_cfg.get("volume_metrics", DEFAULT_VOLUME_METRICS)
+    volume_metric_keys = [m["key"] for m in volume_metric_options]
+    volume_metric_labels = {m["key"]: m["label"] for m in volume_metric_options}
+    default_volume_metric = backend_cfg.get("default_volume_metric", volume_metric_keys[0])
+    volume_metric = st.radio(
+        "مبنای رتبه‌بندی ST/MT/LT",
+        options=volume_metric_keys,
+        index=volume_metric_keys.index(default_volume_metric) if default_volume_metric in volume_metric_keys else 0,
+        format_func=lambda key: (
+            f"{VOLUME_METRIC_FA.get(key, key)} — {volume_metric_labels.get(key, key)} "
+            f"({VOLUME_METRIC_SOURCE_COLUMN.get(key, key)})"
+        ),
+        horizontal=True,
+        help=(
+            "بج‌های ST/MT/LT (هم رتبه‌بندی کل مارکت و هم رتبه‌بندی هر فروشنده) و ترتیب کالاها در "
+            "فایل‌های خروجی، بر اساس این ستون از فایل Sold_Data حساب می‌شوند. ستون انتخاب‌شده باید در فایل باشد."
+        ),
+    )
+    volume_column = VOLUME_METRIC_SOURCE_COLUMN.get(volume_metric, volume_metric)
+    if sold_available_metrics is not None and volume_metric not in sold_available_metrics:
+        other_metrics = [volume_metric_labels.get(m, m) for m in sold_available_metrics]
+        switch_hint = f"مبنا را روی **{other_metrics[0]}** بگذارید، " if other_metrics else ""
+        st.warning(
+            f"فایل Sold_Data ستون مربوط به **{volume_metric_labels.get(volume_metric, volume_metric)}** "
+            f"را ندارد، پس محاسبه با این مبنا خطا می‌دهد. یا {switch_hint}یا این ستون را به فایل "
+            "اضافه کنید، یا اگر در فایل با اسم دیگری آمده، اسمش را در تنظیمات (بالای صفحه) وارد کنید."
+        )
+
+    tail_badges = st.multiselect(
+        "بج‌های دم‌دراز که در محاسبه بمانند",
+        options=TAIL_BADGE_OPTIONS, default=TAIL_BADGE_OPTIONS,
+        help=(
+            f"رتبه‌بندی بر اساس {volume_column} و در کل مارکت انجام می‌شود (برای شمش و زیور جدا). "
+            "اگر همه را خالی کنید، هر سه بج در نظر گرفته می‌شوند."
+        ),
+        placeholder="بج‌ها را انتخاب کنید",
+    )
+    generate_seller_zip = st.checkbox(
+        "ساخت فایل ZIP کالاهای ناموجود هر فروشنده (برای فرستادن به فروشنده‌ها)",
+        help="برای هر فروشنده یک اکسل جدا، فقط با واریانت‌هایی که فروخته ولی الان ناموجودند.",
+    )
+    generate_seller_tail_zip = st.checkbox(
+        "ساخت فایل ZIP دم‌دراز هر فروشنده (یک اکسل جدا برای هر فروشنده)",
+        help="لیست کالاهای ST/MT/LT هر فروشنده بر اساس رتبه‌بندی خودش، از پرفروش به کم‌فروش.",
+    )
+
+run_clicked = st.button("▶ اجرای محاسبه", type="primary", use_container_width=True)
 
 # --------------------------------------------------------------------------- #
 # Run calculation
 # --------------------------------------------------------------------------- #
 if run_clicked:
     if not live_file or not sold_file:
-        st.warning("Please upload both Live_Data and Sold_Data files.")
+        st.warning("لطفاً هر دو فایل Live_Data و Sold_Data را آپلود کنید.")
         st.stop()
 
-    with st.spinner("Calculating ATP... this can take a few seconds for large files."):
+    with st.spinner("در حال محاسبه‌ی ATP... برای فایل‌های بزرگ ممکن است چند ثانیه طول بکشد."):
         try:
             response = requests.post(
                 f"{API}/calculate",
@@ -468,7 +648,7 @@ if run_clicked:
                 timeout=300,
             )
         except requests.RequestException as exc:
-            st.error(f"Request to backend failed: {exc}")
+            st.error(f"ارتباط با بخش محاسبات برنامه برقرار نشد: {exc}")
             st.stop()
 
     if response.status_code != 200:
@@ -476,7 +656,7 @@ if run_clicked:
             detail = response.json().get("detail", response.text)
         except ValueError:
             detail = response.text
-        st.error(f"Calculation failed: {detail}")
+        st.error(f"محاسبه انجام نشد: {detail}")
         st.stop()
 
     st.session_state["atp_result"] = response.json()
@@ -487,229 +667,169 @@ if run_clicked:
 result = st.session_state.get("atp_result")
 if result:
     meta = result["meta"]
-    result_volume_column = VOLUME_METRIC_SOURCE_COLUMN.get(
-        meta.get("volume_metric", "net_item"), "sum_net_item_fcast"
+    result_id = result["result_id"]
+    result_metric = meta.get("volume_metric", "net_item")
+    result_volume_column = VOLUME_METRIC_SOURCE_COLUMN.get(result_metric, "sum_net_item_fcast")
+    result_metric_fa = VOLUME_METRIC_FA.get(result_metric, result_metric)
+    no_badge_message = (
+        f"هیچ کالای فروخته‌شده‌ای بج دم‌دراز نگرفت؛ مقدار ستون {result_volume_column} "
+        "برای همه‌ی کالاها صفر یا خالی است."
     )
 
     st.divider()
-    st.subheader("Results")
+    st.subheader("نتایج")
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Sellers", meta["unique_sellers"])
-    m2.metric("Unique sold DKPCs", meta["sold_dkpc_unique"])
-    m3.metric("Unique sold DKPs", meta["sold_dkp_unique"])
-    m4.metric("Calculated in", f"{meta['execution_seconds']}s")
-    st.caption(f"ST/MT/LT ranked by **{result_volume_column}**.")
-
-    summary_df = pd.DataFrame(result["summary"]).rename(
-        columns={
-            "seller_id": "Seller ID",
-            "seller": "Seller",
-            "dkpc_atp_pct_bullion": "DKPC ATP % (Bullion)",
-            "dkp_atp_pct_bullion": "DKP ATP % (Bullion)",
-            "dkpc_atp_pct_jewelry": "DKPC ATP % (Jewelry)",
-            "dkp_atp_pct_jewelry": "DKP ATP % (Jewelry)",
-        }
+    m1.metric("تعداد فروشنده‌ها", meta["unique_sellers"])
+    m2.metric("واریانت‌های فروخته‌شده (DKPC)", meta["sold_dkpc_unique"])
+    m3.metric("کالاهای فروخته‌شده (DKP)", meta["sold_dkp_unique"])
+    m4.metric("زمان محاسبه", f"{meta['execution_seconds']} ثانیه")
+    st.caption(
+        f"تلورانس وزن: {_pct(meta['tolerance_pct'])} · مبنای رتبه‌بندی ST/MT/LT: "
+        f"{result_metric_fa} ({result_volume_column})"
     )
-    pct_columns = [
-        "DKPC ATP % (Bullion)", "DKP ATP % (Bullion)",
-        "DKPC ATP % (Jewelry)", "DKP ATP % (Jewelry)",
-    ]
+
+    if meta["warnings"]:
+        with st.expander(f"⚠️ {len(meta['warnings'])} هشدار درباره‌ی داده‌ها"):
+            st.caption("این‌ها خطا نیستند و محاسبه انجام شده؛ فقط بعضی ردیف‌ها کامل نبودند.")
+            for w in meta["warnings"]:
+                st.write(f"- {w}")
 
     tab_summary, tab_missing, tab_tail, tab_seller_tail = st.tabs(
-        ["📊 Summary", "🔻 Seller ATP DKPC", "🎯 Category ST/MT/LT PER Seller", "📮 Per-Seller Item-Tail"]
+        [
+            "📊 خلاصه‌ی فروشنده‌ها",
+            "🔻 وضعیت واریانت‌ها (DKPC)",
+            "🎯 دم‌دراز — رتبه‌بندی کل مارکت",
+            "📮 دم‌دراز — رتبه‌بندی هر فروشنده",
+        ]
     )
 
     with tab_summary:
-        styled_summary = summary_df.style.format({c: "{:.2f}%" for c in pct_columns})
+        _help(
+            """
+            <b>این تب چیه؟</b> برای هر فروشنده یک ردیف دارد و نشان می‌دهد
+            <b>چند درصد از کالاهایی که فروخته، الان هم قابل‌خرید (ATP) هستند</b>؛ جدا برای شمش و زیور.
+            <ul>
+              <li><b>DKPC</b>: درصد در سطح واریانت. واریانت فروخته‌شده یا یک واریانت هم‌وزن (طبق تلورانس)
+                  از همان کالا باید فعال باشد.</li>
+              <li><b>DKP</b>: درصد در سطح کالا. کافی است هر واریانتی از آن کالا فعال باشد، وزن مهم نیست.</li>
+              <li>رنگ‌ها: سبز یعنی درصد بالا (خوب)، قرمز یعنی درصد پایین (بیشتر کالاهای فروخته‌شده الان ناموجودند).</li>
+            </ul>
+            """
+        )
+        summary_df = _to_fa_table(result["summary"])
+        styled_summary = summary_df.style.format({c: "{:.2f}%" for c in PCT_COLUMNS})
         if _MATPLOTLIB_AVAILABLE:
-            styled_summary = styled_summary.background_gradient(subset=pct_columns, cmap="RdYlGn", vmin=0, vmax=100)
+            styled_summary = styled_summary.background_gradient(subset=PCT_COLUMNS, cmap="RdYlGn", vmin=0, vmax=100)
         else:
-            st.caption("Install matplotlib to enable colored cell shading in this table.")
-        st.dataframe(
-            styled_summary,
-            use_container_width=True,
-            hide_index=True,
-        )
-        dl_summary = requests.get(f"{API}/download/summary/{result['result_id']}", timeout=60)
-        st.download_button(
-            "⬇ Download Summary.xlsx",
-            data=dl_summary.content,
-            file_name="Summary.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
+            _no_matplotlib_note()
+        st.dataframe(styled_summary, use_container_width=True, hide_index=True)
+        _download("⬇ دانلود فایل خلاصه (Summary.xlsx)", "summary", result_id, "Summary.xlsx")
 
     with tab_missing:
-        st.caption(
-            "Same per-seller ST/MT/LT ranking and item selection as the **Per-Seller Item-Tail** "
-            "tab, but one row per **DKPC** (product variant) instead of per DKP — so availability "
-            "is the weight-aware DKPC-level result — and every row shows whether it is still "
-            "**Available** or has gone **Unavailable**. Within each seller, Unavailable rows come "
-            "first, then ST → MT → LT."
-        )
-        missing_preview_df = pd.DataFrame(result["missing_preview"]).rename(
-            columns={
-                "seller_id": "Seller ID", "seller": "Seller", "dkp": "DKP",
-                "dkp_name": "DKP Name", "dkpc": "DKPC", "category": "Category",
-                "bucket": "Bucket", "tail_badge": "Tail Badge", "status": "Status",
-            }
+        _help(
+            """
+            <b>این تب چیه؟</b> لیست واریانت‌های (DKPC) فروخته‌شده‌ی <b>هر فروشنده</b>، با وضعیت هر کدام:
+            <b>موجود</b> (هنوز قابل‌خرید) یا <b>ناموجود</b> (دیگر فعال نیست).
+            <ul>
+              <li>فقط کالاهایی می‌آیند که در رتبه‌بندی خود فروشنده بج ST/MT/LT گرفته‌اند
+                  (همان رتبه‌بندی تب «دم‌دراز — رتبه‌بندی هر فروشنده»).</li>
+              <li>ترتیب: برای هر فروشنده اول ناموجودها، بعد ST → MT → LT.</li>
+              <li>فایل ZIP این تب (اگر تیکش را زده باشید) فقط ناموجودهای هر فروشنده را دارد،
+                  به همراه وزن؛ یعنی لیست کالاهایی که فروشنده باید دوباره فعال کند.</li>
+            </ul>
+            """
         )
         total = result["missing_total_count"]
         unavailable = result.get("missing_unavailable_count", 0)
         if total == 0:
-            st.info(
-                f"No sold DKPC has a resolvable Item-Tail badge ({result_volume_column} is zero/blank "
-                "for all of them)."
-            )
+            st.info(no_badge_message)
         else:
+            missing_preview_df = _to_fa_table(result["missing_preview"])
             shown = len(missing_preview_df)
             st.caption(
-                f"{total} badged DKPC row(s) — {unavailable} unavailable, {total - unavailable} available."
-                + (
-                    f" Showing the first {shown}; download the file for the complete list."
-                    if shown < total else ""
-                )
+                f"{total} واریانت — {unavailable} ناموجود و {total - unavailable} موجود."
+                + (f" {shown} ردیف اول نمایش داده شده؛ لیست کامل در فایل دانلودی است." if shown < total else "")
             )
             st.dataframe(missing_preview_df, use_container_width=True, hide_index=True)
 
-        dl_missing = requests.get(f"{API}/download/missing/{result['result_id']}", timeout=60)
-        st.download_button(
-            "⬇ Download ATP_DKPC.xlsx",
-            data=dl_missing.content,
-            file_name="ATP_DKPC.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
+        _download("⬇ دانلود لیست کامل (ATP_DKPC.xlsx)", "missing", result_id, "ATP_DKPC.xlsx")
 
         if meta.get("seller_zip_generated"):
             st.divider()
-            st.caption(
-                "📮 Per-seller ZIP — the **Unavailable** rows of this table only (the actionable "
-                "\"make these live again\" hand-off), one xlsx per seller, plus each row's weight."
-            )
-            dl_zip = requests.get(f"{API}/download/seller-zip/{result['result_id']}", timeout=60)
-            st.download_button(
-                "⬇ Download per-seller ZIP (ATP_DKPC_by_Seller.zip)",
-                data=dl_zip.content,
-                file_name="ATP_DKPC_by_Seller.zip",
-                mime="application/zip",
-                use_container_width=True,
+            st.caption("📮 فایل ZIP: یک اکسل برای هر فروشنده، فقط با واریانت‌های ناموجود او.")
+            _download(
+                "⬇ دانلود ZIP ناموجودهای هر فروشنده (ATP_DKPC_by_Seller.zip)",
+                "seller-zip", result_id, "ATP_DKPC_by_Seller.zip", mime="application/zip",
             )
 
     with tab_tail:
-        tail_summary_df = pd.DataFrame(result["tail_summary"]).rename(
-            columns={
-                "seller_id": "Seller ID", "seller": "Seller",
-                "st_available": "ST Available", "st_unavailable": "ST Unavailable",
-                "mt_available": "MT Available", "mt_unavailable": "MT Unavailable",
-                "lt_available": "LT Available", "lt_unavailable": "LT Unavailable",
-            }
+        _help(
+            f"""
+            <b>این تب چیه؟</b> کالاهای (DKP) همه‌ی فروشنده‌ها <b>با هم</b> رتبه‌بندی می‌شوند،
+            بر اساس {result_metric_fa}، جدا برای شمش و زیور. کالاهایی که ۳۰٪ اول فروش کل مارکت را
+            می‌سازند <b>ST</b> می‌گیرند، تا ۷۰٪ <b>MT</b> و بقیه <b>LT</b>.
+            پس یک کالا فقط وقتی ST است که در کل مارکت پرفروش باشد.
+            <ul>
+              <li><b>جدول کلی</b>: برای هر فروشنده، تعداد کالاهای ST/MT/LT او که الان موجود یا ناموجودند.</li>
+              <li><b>لیست کالا</b> (فایل دانلودی): همه‌ی کالاهای بج‌دار همه‌ی فروشنده‌ها در یک فایل،
+                  از پرفروش‌ترین به کم‌فروش‌ترین.</li>
+            </ul>
+            """
         )
-        tail_count_columns = [
-            "ST Available", "ST Unavailable", "MT Available", "MT Unavailable",
-            "LT Available", "LT Unavailable",
-        ]
+        tail_summary_df = _to_fa_table(result["tail_summary"])
         if tail_summary_df.empty:
-            st.info(f"No sold DKP has a resolvable Item-Tail badge ({result_volume_column} is zero/blank for all).")
+            st.info(no_badge_message)
         else:
-            st.caption("📋 Overall table — DKP counts per seller, per Item-Tail badge, split by ATP status (weight-independent, DKP-level).")
-            styled_tail_summary = tail_summary_df.style
-            if _MATPLOTLIB_AVAILABLE:
-                styled_tail_summary = styled_tail_summary.background_gradient(
-                    subset=tail_count_columns, cmap="RdYlGn"
-                )
-            else:
-                st.caption("Install matplotlib to enable colored cell shading in this table.")
-            st.dataframe(styled_tail_summary, use_container_width=True, hide_index=True)
-            dl_tail_summary = requests.get(f"{API}/download/tail-summary/{result['result_id']}", timeout=60)
-            st.download_button(
-                "⬇ Download Tail_Summary.xlsx (overall table)",
-                data=dl_tail_summary.content,
-                file_name="Tail_Summary.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-            )
+            st.caption("📋 جدول کلی — تعداد کالاها (DKP) برای هر فروشنده، به تفکیک بج و وضعیت.")
+            st.dataframe(_style_tail_counts(tail_summary_df), use_container_width=True, hide_index=True)
+            _download("⬇ دانلود جدول کلی (Tail_Summary.xlsx)", "tail-summary", result_id, "Tail_Summary.xlsx")
 
             st.divider()
-            st.caption("📦 Item list — every badged DKP across all sellers, in one flat file (not split per seller).")
-            dl_tail_dkp_list = requests.get(f"{API}/download/tail-dkp-list/{result['result_id']}", timeout=60)
-            st.download_button(
-                "⬇ Download Tail_DKP_List.xlsx (item list)",
-                data=dl_tail_dkp_list.content,
-                file_name="Tail_DKP_List.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-            )
+            st.caption("📦 لیست کالا — همه‌ی کالاهای بج‌دار همه‌ی فروشنده‌ها در یک فایل، از پرفروش به کم‌فروش.")
+            _download("⬇ دانلود لیست کالا (Tail_DKP_List.xlsx)", "tail-dkp-list", result_id, "Tail_DKP_List.xlsx")
 
     with tab_seller_tail:
-        st.caption(
-            "Same ST/MT/LT rule as the tab above, but ranked separately for **each seller's own** "
-            "sold volume instead of marketplace-wide — a seller's own top 30% is ST regardless of "
-            "how it compares to other sellers."
+        _help(
+            f"""
+            <b>این تب چیه؟</b> همان قاعده‌ی ST/MT/LT، ولی این‌بار برای <b>هر فروشنده جدا</b>
+            و فقط روی فروش خودش (بر اساس {result_metric_fa}). یعنی ۳۰٪ اول فروشِ خودِ هر فروشنده
+            ST می‌گیرد، هر چقدر هم که فروشنده کوچک باشد. با این تب پرفروش‌های هر فروشنده را
+            از دید خودش می‌بینید، نه در مقایسه با بقیه.
+            <ul>
+              <li><b>جدول کلی</b>: برای هر فروشنده، تعداد کالاهای ST/MT/LT او که الان موجود یا ناموجودند.</li>
+              <li><b>لیست کالا</b> (فایل دانلودی): همه‌ی کالاهای بج‌دار در یک فایل، از پرفروش به کم‌فروش.</li>
+              <li><b>فایل ZIP</b> (اگر تیکش را زده باشید): همین لیست، با یک اکسل جدا برای هر فروشنده.</li>
+            </ul>
+            """
         )
-        seller_tail_summary_df = pd.DataFrame(result["seller_tail_summary"]).rename(
-            columns={
-                "seller_id": "Seller ID", "seller": "Seller",
-                "st_available": "ST Available", "st_unavailable": "ST Unavailable",
-                "mt_available": "MT Available", "mt_unavailable": "MT Unavailable",
-                "lt_available": "LT Available", "lt_unavailable": "LT Unavailable",
-            }
-        )
+        seller_tail_summary_df = _to_fa_table(result["seller_tail_summary"])
         if seller_tail_summary_df.empty:
-            st.info(f"No sold DKP has a resolvable Item-Tail badge ({result_volume_column} is zero/blank for all).")
+            st.info(no_badge_message)
         else:
-            st.caption("📋 Overall table — DKP counts per seller, per own-ranked Item-Tail badge, split by ATP status.")
-            styled_seller_tail_summary = seller_tail_summary_df.style
-            if _MATPLOTLIB_AVAILABLE:
-                styled_seller_tail_summary = styled_seller_tail_summary.background_gradient(
-                    subset=tail_count_columns, cmap="RdYlGn"
-                )
-            else:
-                st.caption("Install matplotlib to enable colored cell shading in this table.")
-            st.dataframe(styled_seller_tail_summary, use_container_width=True, hide_index=True)
-            dl_seller_tail_summary = requests.get(
-                f"{API}/download/seller-tail-summary/{result['result_id']}", timeout=60
+            st.caption("📋 جدول کلی — تعداد کالاها (DKP) برای هر فروشنده، با رتبه‌بندی خود فروشنده.")
+            st.dataframe(
+                _style_tail_counts(seller_tail_summary_df), use_container_width=True, hide_index=True
             )
-            st.download_button(
-                "⬇ Download Seller_Tail_Summary.xlsx (overall table)",
-                data=dl_seller_tail_summary.content,
-                file_name="Seller_Tail_Summary.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
+            _download(
+                "⬇ دانلود جدول کلی (Seller_Tail_Summary.xlsx)",
+                "seller-tail-summary", result_id, "Seller_Tail_Summary.xlsx",
             )
 
             st.divider()
-            st.caption("📦 Item list — every badged DKP across all sellers, in one flat file (not split per seller).")
-            dl_seller_tail_dkp_list = requests.get(
-                f"{API}/download/seller-tail-dkp-list/{result['result_id']}", timeout=60
-            )
-            st.download_button(
-                "⬇ Download Seller_Tail_DKP_List.xlsx (item list)",
-                data=dl_seller_tail_dkp_list.content,
-                file_name="Seller_Tail_DKP_List.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
+            st.caption("📦 لیست کالا — همه‌ی کالاهای بج‌دار در یک فایل، از پرفروش به کم‌فروش.")
+            _download(
+                "⬇ دانلود لیست کالا (Seller_Tail_DKP_List.xlsx)",
+                "seller-tail-dkp-list", result_id, "Seller_Tail_DKP_List.xlsx",
             )
 
             if meta.get("seller_tail_zip_generated"):
                 st.divider()
-                st.caption("📮 Per-seller ZIP — same badged DKPs, split into one xlsx per seller (SellerID-SellerName.xlsx).")
-                dl_seller_tail_zip = requests.get(
-                    f"{API}/download/seller-tail-zip/{result['result_id']}", timeout=60
+                st.caption("📮 فایل ZIP — همین لیست، یک اکسل جدا برای هر فروشنده (SellerID-SellerName.xlsx).")
+                _download(
+                    "⬇ دانلود ZIP دم‌دراز هر فروشنده (Seller_Tail_DKP_List_by_Seller.zip)",
+                    "seller-tail-zip", result_id, "Seller_Tail_DKP_List_by_Seller.zip", mime="application/zip",
                 )
-                st.download_button(
-                    "⬇ Download Seller_Tail_DKP_List_by_Seller.zip (per-seller)",
-                    data=dl_seller_tail_zip.content,
-                    file_name="Seller_Tail_DKP_List_by_Seller.zip",
-                    mime="application/zip",
-                    use_container_width=True,
-                )
-
-    if meta["warnings"]:
-        with st.expander(f"⚠️ {len(meta['warnings'])} data warning(s)"):
-            for w in meta["warnings"]:
-                st.write(f"- {w}")
 
 # --------------------------------------------------------------------------- #
 # Footer — rendered outside the results block so it's always visible, even
@@ -718,10 +838,10 @@ if result:
 st.markdown(
     f"""
     <div class="atp-footer">
-        Built by <strong>Haj Mehdi</strong> — questions, bugs, or feature ideas? Get in touch.
+        ساخته‌شده توسط <strong>حاج مهدی</strong> — سؤال، گزارش مشکل یا پیشنهاد دارید؟ پیام بدهید.
         <div class="atp-footer-links">
             <a href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer">🐙 GitHub</a>
-            <a href="{TELEGRAM_URL}" target="_blank" rel="noopener noreferrer">✈️ Telegram {TELEGRAM_HANDLE}</a>
+            <a href="{TELEGRAM_URL}" target="_blank" rel="noopener noreferrer">✈️ تلگرام {TELEGRAM_HANDLE}</a>
         </div>
     </div>
     """,

@@ -104,10 +104,10 @@ async def _read_upload_within_limit(upload: UploadFile, *, label: str) -> bytes:
     if len(data) > max_bytes:
         raise HTTPException(
             status_code=413,
-            detail=f"{label} exceeds the {settings.max_upload_size_mb}MB upload limit.",
+            detail=f"حجم {label} از سقف {settings.max_upload_size_mb} مگابایت بیشتر است.",
         )
     if not data:
-        raise HTTPException(status_code=400, detail=f"{label} is empty.")
+        raise HTTPException(status_code=400, detail=f"{label} خالی است.")
     return data
 
 
@@ -210,7 +210,7 @@ def reset_bullion_defaults() -> BullionDefaultsResponse:
 async def sold_data_categories(
     sold_file: UploadFile = File(..., description="Sold_Data.xlsx or .csv"),
 ) -> CategoryListResponse:
-    sold_bytes = await _read_upload_within_limit(sold_file, label="Sold_Data file")
+    sold_bytes = await _read_upload_within_limit(sold_file, label="فایل Sold_Data")
     try:
         # Listing categories doesn't rank anything, so neither volume column is required.
         sold_result = load_sold_data(
@@ -270,8 +270,8 @@ async def calculate(
             detail=f"Unknown volume_metric '{volume_metric}'. Expected one of {list(VolumeMetric.ALL)}.",
         )
 
-    live_bytes = await _read_upload_within_limit(live_file, label="Live_Data file")
-    sold_bytes = await _read_upload_within_limit(sold_file, label="Sold_Data file")
+    live_bytes = await _read_upload_within_limit(live_file, label="فایل Live_Data")
+    sold_bytes = await _read_upload_within_limit(sold_file, label="فایل Sold_Data")
 
     with timer() as t:
         try:
@@ -449,7 +449,7 @@ def _get_cache_entry_or_404(result_id: str):
     if entry is None:
         raise HTTPException(
             status_code=404,
-            detail="Result not found. It may have expired — please run the calculation again.",
+            detail="نتیجه پیدا نشد؛ احتمالاً منقضی شده است. لطفاً محاسبه را دوباره اجرا کنید.",
         )
     return entry
 
@@ -505,8 +505,8 @@ def download_seller_zip(result_id: str) -> StreamingResponse:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Seller ZIP export was not generated for this result. "
-                "Re-run the calculation with 'generate_seller_zip' enabled."
+                "فایل ZIP فروشنده‌ها برای این نتیجه ساخته نشده است. "
+                "محاسبه را با تیک گزینه‌ی ساخت ZIP دوباره اجرا کنید."
             ),
         )
     return StreamingResponse(
@@ -545,8 +545,8 @@ def download_seller_tail_zip(result_id: str) -> StreamingResponse:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Per-Seller Item-Tail ZIP export was not generated for this result. "
-                "Re-run the calculation with 'generate_seller_tail_zip' enabled."
+                "فایل ZIP دم‌دراز فروشنده‌ها برای این نتیجه ساخته نشده است. "
+                "محاسبه را با تیک گزینه‌ی ساخت ZIP دوباره اجرا کنید."
             ),
         )
     return StreamingResponse(

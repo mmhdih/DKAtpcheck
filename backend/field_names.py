@@ -42,20 +42,20 @@ DEFAULT_FIELD_NAMES: Final[dict[str, str]] = {
 
 # Human-readable labels shown in the Settings UI, in display order.
 FIELD_LABELS: Final[dict[str, str]] = {
-    "live_seller_id": "Live_Data — Seller ID column",
-    "live_seller": "Live_Data — Seller name column",
-    "live_dkp": "Live_Data — DKP column",
-    "live_dkpc": "Live_Data — DKPC column",
-    "live_weight": "Live_Data — Weight/Size column",
-    "sold_seller_id": "Sold_Data — Seller ID column",
-    "sold_seller": "Sold_Data — Seller name column",
-    "sold_dkp": "Sold_Data — DKP column",
-    "sold_dkpc": "Sold_Data — DKPC column",
-    "sold_weight_source": "Sold_Data — Weight-source (variant name) column",
-    "sold_category": "Sold_Data — Category column",
-    "sold_dkp_name": "Sold_Data — Product name (DKP Name) column — optional",
-    "sold_net_item_fcast": "Sold_Data — Net item forecast column (needed when ranking by Net item)",
-    "sold_nmv_fcast": "Sold_Data — NMV forecast column (needed when ranking by NMV)",
+    "live_seller_id": "ستون شناسه‌ی فروشنده",
+    "live_seller": "ستون نام فروشنده",
+    "live_dkp": "ستون DKP (شناسه‌ی کالا)",
+    "live_dkpc": "ستون DKPC (شناسه‌ی واریانت)",
+    "live_weight": "ستون وزن",
+    "sold_seller_id": "ستون شناسه‌ی فروشنده",
+    "sold_seller": "ستون نام فروشنده",
+    "sold_dkp": "ستون DKP (شناسه‌ی کالا)",
+    "sold_dkpc": "ستون DKPC (شناسه‌ی واریانت)",
+    "sold_weight_source": "ستون نام واریانت (وزن از این ستون خوانده می‌شود)",
+    "sold_category": "ستون دسته‌بندی",
+    "sold_dkp_name": "ستون نام کالا (اختیاری)",
+    "sold_net_item_fcast": "ستون پیش‌بینی تعداد فروش (برای مبنای Net item)",
+    "sold_nmv_fcast": "ستون پیش‌بینی ارزش فروش (برای مبنای NMV)",
 }
 
 _SETTINGS_DIR: Final[Path] = Path.home() / ".atp_analyzer"
